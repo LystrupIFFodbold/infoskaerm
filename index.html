@@ -832,6 +832,8 @@ function renderClubPanel() {
 }
 
 const NEWS_MAX_AGE_DAYS = 45;   // hvor gamle nyheder må være for at blive vist
+const NEWS_PIN = 'juletræssalg';      // nyhed der skal stå fast (tekst i overskriften). Tom tekst = ingen fast nyhed
+const NEWS_PIN_UNTIL = '2026-12-23';  // sidste dag den faste nyhed vises
 
 // ─── NYHEDER fra forsiden af lystrupfodbold.dk ("Seneste nyheder") ───
 const NEWS_URL = 'https://www.lystrupfodbold.dk/';
@@ -882,7 +884,13 @@ async function fetchNews() {
         billede:  src ? new URL(src, NEWS_URL).href : '',
         oprettet: dato ? dato.toISOString() : null,
       };
-    }).filter(n => n.titel && n.oprettet && new Date(n.oprettet).getTime() >= cutoff).slice(0, 4);
+    }).filter(n => n.titel && n.oprettet && new Date(n.oprettet).getTime() >= cutoff);
+
+    // Der vises kun ÉN nyhed, og den står fast (ingen skift).
+    // Indtil NEWS_PIN_UNTIL er det nyheden, hvis overskrift indeholder NEWS_PIN. Ellers den nyeste.
+    const pinActive = NEWS_PIN && new Date() <= new Date(NEWS_PIN_UNTIL + 'T23:59:59');
+    const pinned = pinActive ? _news.find(n => n.titel.toLowerCase().indexOf(NEWS_PIN.toLowerCase()) !== -1) : null;
+    _news = pinned ? [pinned] : _news.slice(0, 1);
     if (_clubPanelOn) renderClubPanel();
   } catch (e) { console.warn('Nyheder kunne ikke hentes:', e.message); }
 }

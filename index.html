@@ -240,6 +240,31 @@
   }
   .page-indicator.visible { opacity: 1; }
   .cursor-hidden, .cursor-hidden * { cursor: none !important; }
+
+  /* ── DET SKER I KLUBBEN (dage uden kampe) + KOMMENDE KAMPE ── */
+  .slide-dots { margin-left: auto; display: none; gap: 8px; }
+  .slide-dots.visible { display: flex; }
+  .slide-dots.visible + .page-indicator { display: none; }
+  .slide-dots i { width: 12px; height: 12px; border-radius: 50%; background: #d5d5d5; display: block; }
+  .slide-dots i.on { background: var(--red); }
+  .news-slide { flex: 1; min-height: 0; display: none; flex-direction: column; border: 1px solid var(--border); border-top: 4px solid var(--red); border-radius: 8px; overflow: hidden; background: var(--bg2); }
+  .news-slide.on { display: flex; }
+  .news-slide-img { flex: 1; min-height: 0; width: 100%; object-fit: contain; display: block; background: var(--red-dark); }
+  .news-slide-text { flex-shrink: 0; padding: 22px 32px 26px; display: flex; flex-direction: column; gap: 10px; }
+  .news-slide.no-img .news-slide-text { flex: 1; justify-content: center; padding: 34px 44px; gap: 16px; }
+  .news-kicker { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: 3px; text-transform: uppercase; color: var(--red); }
+  .news-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 42px; line-height: 1.05; color: var(--text); }
+  .news-slide.no-img .news-title { font-size: 56px; }
+  .news-excerpt { font-family: 'Barlow', sans-serif; font-size: 23px; line-height: 1.4; color: #444; }
+  .news-slide.no-img .news-excerpt { font-size: 28px; }
+  .upcoming { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
+  .upcoming-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; letter-spacing: 2px; text-transform: uppercase; color: var(--red); margin-top: 8px; }
+  .upcoming-row { display: grid; grid-template-columns: 150px 86px 1fr auto; align-items: center; gap: 16px; background: var(--bg2); border: 1px solid var(--border); border-left: 4px solid #ddd; border-radius: 6px; padding: 11px 18px; }
+  .upcoming-day { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; text-transform: uppercase; letter-spacing: 1px; color: var(--text); white-space: nowrap; }
+  .upcoming-time { font-family: 'Bebas Neue', sans-serif; font-size: 30px; color: var(--red); line-height: 1; }
+  .upcoming-teams { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .upcoming-teams small { font-family: 'Barlow', sans-serif; font-weight: 500; font-size: 15px; color: var(--muted); margin-left: 10px; }
+  .upcoming-bane { font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 1px; color: #fff; padding: 2px 12px; border-radius: 4px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -281,7 +306,8 @@
   <section class="matches-panel">
     <div class="panel-title">
       <div class="panel-title-bar"></div>
-      <span>Dagens kampe</span>
+      <span id="matches-title">Dagens kampe</span>
+      <span class="slide-dots" id="slide-dots"></span>
       <span class="page-indicator" id="page-indicator"></span>
     </div>
     <div class="matches-list" id="matches-list">
@@ -575,22 +601,9 @@ async function fetchMatches() {
       .filter(m => { const d = new Date(m.date); d.setHours(0,0,0,0); return d >= todayMidnight; });
   } catch(e) {}
 
-  // Prioriter de næste 3 dage — ellers vis de nærmest kommende kampe
-  let jsonMatches = allJsonMatches.filter(m => {
-    const [dd,mm,yyyy] = [
-      String(m.date.getDate()).padStart(2,'0'),
-      String(m.date.getMonth()+1).padStart(2,'0'),
-      m.date.getFullYear()
-    ];
-    return nearDates.has(`${dd}-${mm}-${yyyy}`);
-  });
-
-  if (jsonMatches.length === 0 && allJsonMatches.length > 0) {
-    // Ingen kampe de næste 3 dage — vis de næste MATCHES_PER_PAGE kommende
-    jsonMatches = allJsonMatches
-      .sort((a, b) => new Date(a.date) - new Date(b.date))
-      .slice(0, MATCHES_PER_PAGE);
-  }
+  // Alle kommende kampe fra matches.json tages med. Dagens kampe vises som
+  // "Dagens kampe", resten med dato under "Kommende kampe".
+  const jsonMatches = allJsonMatches;
 
   // Hent alle kampe fra DBU (supplement — inkl. fremtidige)
   let dbuMatches = [];
@@ -622,12 +635,27 @@ async function fetchMatches() {
     return mDate.getTime() >= todayMidnightMs;
   });
 
-  if (visibleMatches.length > 0) renderMatches(visibleMatches);
-  else renderNoMatches();
+  // Kun dagens kampe vises som "Dagens kampe". Kampe på senere dage vises
+  // med dato under "Kommende kampe", så de ikke forveksles med kampe i dag.
+  const isToday = m => { const d = new Date(m.date); d.setHours(0,0,0,0); return d.getTime() === todayMidnightMs; };
+  const todays = visibleMatches.filter(isToday);
+  _futureMatches = visibleMatches.filter(m => !isToday(m));
+
+  if (todays.length > 0) {
+    stopClubPanel();
+    document.getElementById('matches-title').textContent = 'Dagens kampe';
+    renderMatches(todays);
+  } else {
+    renderClubPanel();
+  }
 
 }
 
 const MATCHES_PER_PAGE = 5;
+let _futureMatches = [];   // kampe på senere dage (vises med dato)
+let _news = [];            // seneste nyheder fra hjemmesiden
+let _clubPanelOn = false;
+let _slideTimer = null;
 let _allMatches = [];
 let _currentPage = 0;
 let _pageTimer = null;
@@ -709,7 +737,147 @@ function showMatchPage(page) {
       </div>`;
     list.appendChild(c);
   });
+
+  // Få kampe i dag → brug den ledige plads til de næste kampe
+  if (matches.length <= 3 && _futureMatches.length > 0) {
+    list.insertAdjacentHTML('beforeend', upcomingHtml(matches.length <= 2 ? 3 : 2));
+  }
 }
+
+// ─── KOMMENDE KAMPE (med dato) ───
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function upcomingHtml(max) {
+  const days = ['søn.','man.','tir.','ons.','tor.','fre.','lør.'];
+  const rows = _futureMatches.slice(0, max).map(m => {
+    const d = new Date(m.date);
+    const col = m.bane ? getBaneColor(m.bane) : null;
+    return `<div class="upcoming-row">
+      <span class="upcoming-day">${days[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}</span>
+      <span class="upcoming-time">${esc(m.time)}</span>
+      <span class="upcoming-teams">${esc(m.homeTeam)}${m.awayTeam ? ' – ' + esc(m.awayTeam) : ''}<small>${esc(m.aargang)}</small></span>
+      ${col ? `<span class="upcoming-bane" style="background:${col.bg};color:${col.text}">${esc(m.bane)}</span>` : '<span></span>'}
+    </div>`;
+  }).join('');
+  return rows ? `<div class="upcoming"><div class="upcoming-title">Kommende kampe</div>${rows}</div>` : '';
+}
+
+// ─── DET SKER I KLUBBEN: vises når der ingen kampe er i dag ───
+function stopClubPanel() {
+  _clubPanelOn = false;
+  clearInterval(_slideTimer);
+  const dots = document.getElementById('slide-dots');
+  dots.innerHTML = ''; dots.classList.remove('visible');
+}
+
+function renderClubPanel() {
+  clearInterval(_pageTimer);
+  clearInterval(_slideTimer);
+  _clubPanelOn = true;
+
+  const indicator = document.getElementById('page-indicator');
+  if (indicator) { indicator.textContent = ''; indicator.classList.remove('visible'); }
+  const dots = document.getElementById('slide-dots');
+  const list = document.getElementById('matches-list');
+
+  // Hverken nyheder eller kommende kampe → som før
+  if (_news.length === 0 && _futureMatches.length === 0) {
+    document.getElementById('matches-title').textContent = 'Dagens kampe';
+    dots.innerHTML = ''; dots.classList.remove('visible');
+    renderNoMatches();
+    return;
+  }
+
+  document.getElementById('matches-title').textContent = 'Det sker i klubben';
+
+  const slides = _news.map(n => {
+    const date = n.oprettet ? new Date(n.oprettet).toLocaleDateString('da-DK', { day: 'numeric', month: 'long' }) : '';
+    return `<div class="news-slide${n.billede ? '' : ' no-img'}">
+      ${n.billede ? `<img class="news-slide-img" src="${esc(n.billede)}" alt="" onerror="this.parentNode.classList.add('no-img');this.remove()">` : ''}
+      <div class="news-slide-text">
+        <div class="news-kicker">Nyt fra lystrupfodbold.dk${date ? ' · ' + esc(date) : ''}</div>
+        <div class="news-title">${esc(n.titel)}</div>
+        ${n.uddrag ? `<div class="news-excerpt">${esc(n.uddrag)}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  // Med nyheder: op til 3 kommende kampe. Uden nyheder: fyld panelet med kampe.
+  list.innerHTML = slides + upcomingHtml(_news.length ? 3 : 9);
+
+  const els = list.querySelectorAll('.news-slide');
+  dots.innerHTML = els.length > 1 ? Array.from(els).map(() => '<i></i>').join('') : '';
+  dots.classList.toggle('visible', els.length > 1);
+  if (els.length === 0) return;
+
+  let i = 0;
+  const show = n => {
+    els.forEach((el, k) => el.classList.toggle('on', k === n));
+    dots.querySelectorAll('i').forEach((el, k) => el.classList.toggle('on', k === n));
+  };
+  show(0);
+  if (els.length > 1) _slideTimer = setInterval(() => { i = (i + 1) % els.length; show(i); }, 12000);
+}
+
+const NEWS_MAX_AGE_DAYS = 45;   // hvor gamle nyheder må være for at blive vist
+
+// ─── NYHEDER fra forsiden af lystrupfodbold.dk ("Seneste nyheder") ───
+const NEWS_URL = 'https://www.lystrupfodbold.dk/';
+
+async function fetchNewsHtml() {
+  const ok = h => h && h.indexOf('lastest-news') !== -1;
+  const utf8 = r => { if (!r.ok) throw new Error(); return r.arrayBuffer().then(b => new TextDecoder('utf-8').decode(b)); };
+  const attempts = [
+    // Lokal Pi-proxy (kræver den opdaterede dbu_proxy.py)
+    () => fetch('http://localhost:8765/nyheder', {signal: AbortSignal.timeout(10000)}).then(utf8),
+    () => fetch('https://corsproxy.io/?' + encodeURIComponent(NEWS_URL), {signal: AbortSignal.timeout(10000)}).then(utf8),
+    () => fetch('https://api.allorigins.win/get?url=' + encodeURIComponent(NEWS_URL), {signal: AbortSignal.timeout(10000)}).then(r => r.json()).then(j => j.contents || ''),
+    () => fetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(NEWS_URL), {signal: AbortSignal.timeout(10000)}).then(utf8),
+  ];
+  for (const attempt of attempts) {
+    try { const h = await attempt(); if (ok(h)) return h; } catch (e) {}
+  }
+  return null;
+}
+
+// "30. nov." → dato. Siden viser ikke årstal, så vi vælger den seneste forekomst, der ikke ligger i fremtiden.
+function parseNewsDate(txt) {
+  const months = ['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+  const m = String(txt || '').toLowerCase().match(/(\d{1,2})\.?\s*([a-zæøå]{3})/);
+  if (!m) return null;
+  const mi = months.indexOf(m[2]); if (mi < 0) return null;
+  const now = new Date();
+  const d = new Date(now.getFullYear(), mi, Number(m[1]));
+  if (d.getTime() > now.getTime() + 86400000) d.setFullYear(d.getFullYear() - 1);
+  return d;
+}
+
+async function fetchNews() {
+  try {
+    const html = await fetchNewsHtml();
+    if (!html) throw new Error('forsiden kunne ikke hentes');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const txt = (el, sel) => { const e = el.querySelector(sel); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
+    // Kun nyheder fra de seneste NEWS_MAX_AGE_DAYS dage, så skærmen ikke viser forældede nyheder
+    const cutoff = Date.now() - NEWS_MAX_AGE_DAYS * 86400000;
+    _news = Array.from(doc.querySelectorAll('.lastest-news .article')).map(a => {
+      const img = a.querySelector('img');
+      const src = img ? img.getAttribute('src') : '';
+      const dato = parseNewsDate(txt(a, '.date'));
+      return {
+        titel:    txt(a, '.headline'),
+        uddrag:   txt(a, '.lead-text'),
+        billede:  src ? new URL(src, NEWS_URL).href : '',
+        oprettet: dato ? dato.toISOString() : null,
+      };
+    }).filter(n => n.titel && n.oprettet && new Date(n.oprettet).getTime() >= cutoff).slice(0, 4);
+    if (_clubPanelOn) renderClubPanel();
+  } catch (e) { console.warn('Nyheder kunne ikke hentes:', e.message); }
+}
+fetchNews();
+
 
 function renderNoMatches() {
   document.getElementById('matches-list').innerHTML = '<div class="no-matches">Ingen kampe i dag 🏟️</div>';

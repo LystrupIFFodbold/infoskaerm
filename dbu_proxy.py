@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 Lokal proxy: henter alle DBU-kampsider via ASP.NET UpdatePanel Timer-postbacks.
+/nyheder henter forsiden af lystrupfodbold.dk (til "Seneste nyheder" på infoskærmen).
 Kører på Pi på port 8765 — cacher i 10 minutter.
 """
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -9,6 +10,16 @@ import re, time, urllib.request, urllib.parse, http.cookiejar, socketserver
 DBU_URL = 'https://kluboffice.dbu.dk/output/infosystemMatches.aspx?clubid=587'
 CACHE_TTL = 600
 _cache = {'html': '', 'ts': 0}
+
+# Forsiden af klubbens hjemmeside — infoskærmen læser "Seneste nyheder" herfra
+NEWS_URL = 'https://www.lystrupfodbold.dk/'
+_news_cache = {'html': '', 'ts': 0}
+
+
+def fetch_news_page():
+    req = urllib.request.Request(NEWS_URL, headers={'User-Agent': 'Mozilla/5.0 (compatible; LIF-infoskaerm)'})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return r.read().decode('utf-8', errors='replace')
 
 
 def extract_field(html, name):
@@ -127,12 +138,18 @@ def fetch_all_pages():
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        global _cache
+        global _cache, _news_cache
         try:
-            if time.time() - _cache['ts'] > CACHE_TTL or not _cache['html']:
-                _cache['html'] = fetch_all_pages()
-                _cache['ts'] = time.time()
-            body = _cache['html'].encode('utf-8', errors='replace')
+            if self.path.startswith('/nyheder'):
+                if time.time() - _news_cache['ts'] > CACHE_TTL or not _news_cache['html']:
+                    _news_cache['html'] = fetch_news_page()
+                    _news_cache['ts'] = time.time()
+                body = _news_cache['html'].encode('utf-8', errors='replace')
+            else:
+                if time.time() - _cache['ts'] > CACHE_TTL or not _cache['html']:
+                    _cache['html'] = fetch_all_pages()
+                    _cache['ts'] = time.time()
+                body = _cache['html'].encode('utf-8', errors='replace')
             self.send_response(200)
             self.send_header('Content-Type', 'text/html; charset=utf-8')
             self.send_header('Access-Control-Allow-Origin', '*')

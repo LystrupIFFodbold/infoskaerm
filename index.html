@@ -257,6 +257,20 @@
   .news-slide.no-img .news-title { font-size: 56px; }
   .news-excerpt { font-family: 'Barlow', sans-serif; font-size: 23px; line-height: 1.4; color: #444; }
   .news-slide.no-img .news-excerpt { font-size: 28px; }
+  /* Fodboldskole-opslag (fast slide, styres af FS_SLIDE i scriptet) */
+  .fs-slide { background: #fff; }
+  .fs-top { flex-shrink: 0; background: var(--red); padding: 22px 32px 24px; display: flex; flex-direction: column; gap: 2px; }
+  .fs-kicker { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 4px; text-transform: uppercase; color: #f6d4d4; }
+  .fs-head { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; letter-spacing: 3px; text-transform: uppercase; color: #fff; margin-top: 4px; }
+  .fs-date { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 70px; line-height: 0.98; letter-spacing: 1px; text-transform: uppercase; color: #fff; }
+  .fs-photo { flex: 1; min-height: 0; width: 100%; object-fit: cover; display: block; background: var(--red-dark); }
+  .fs-week { flex-shrink: 0; background: var(--red-dark); color: #fff; padding: 10px 32px; display: flex; justify-content: space-between; align-items: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 28px; letter-spacing: 1px; text-transform: uppercase; }
+  .fs-week span:last-child { color: #f6d4d4; letter-spacing: 3px; font-size: 24px; }
+  .fs-cards { flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 32px 18px; background: var(--bg2); }
+  .fs-card { min-width: 0; background: #fff; border-top: 4px solid var(--red); padding: 12px 20px 14px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .fs-card-name { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; letter-spacing: 1px; text-transform: uppercase; color: var(--red); line-height: 1.1; }
+  .fs-card-sub { font-family: 'Barlow', sans-serif; font-size: 19px; color: #444; margin-top: 2px; }
+  .fs-card-price { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 42px; color: var(--red); white-space: nowrap; }
   .upcoming { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
   .upcoming-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; letter-spacing: 2px; text-transform: uppercase; color: var(--red); margin-top: 8px; }
   .upcoming-row { display: grid; grid-template-columns: 150px 86px 1fr auto; align-items: center; gap: 16px; background: var(--bg2); border: 1px solid var(--border); border-left: 4px solid #ddd; border-radius: 6px; padding: 11px 18px; }
@@ -782,6 +796,29 @@ function stopClubPanel() {
   dots.innerHTML = ''; dots.classList.remove('visible');
 }
 
+// Fodboldskole-opslaget: vises som fast slide i perioden fra/til (begge dage med).
+// Sæt FS_SLIDE = null for at fjerne det.
+const FS_SLIDE = { fra: '2026-12-02', til: '2027-01-24', aabner: '2027-01-24T10:00:00+01:00', billede: 'fodboldskole2026.jpg' };
+function fsSlideHtml() {
+  if (!FS_SLIDE) return '';
+  const now = new Date();
+  if (now < new Date(FS_SLIDE.fra + 'T00:00:00') || now > new Date(FS_SLIDE.til + 'T23:59:59')) return '';
+  const open = now >= new Date(FS_SLIDE.aabner);
+  return `<div class="news-slide fs-slide">
+      <div class="fs-top">
+        <div class="fs-kicker">Lystrup IF Fodboldskole 2027</div>
+        <div class="fs-head">${open ? 'Tilmeldingen er åben' : 'Tilmeldingen åbner'}</div>
+        <div class="fs-date">${open ? 'Tilmeld på lystrupfodbold.dk' : 'Søndag 24. januar kl. 10.00'}</div>
+      </div>
+      <img class="fs-photo" src="${FS_SLIDE.billede}" alt="" onerror="this.remove()">
+      <div class="fs-week"><span>Uge 26 · 28. juni – 2. juli 2027</span><span>Åben for alle</span></div>
+      <div class="fs-cards">
+        <div class="fs-card"><div><div class="fs-card-name">Almindelig Fodboldskole</div><div class="fs-card-sub">U7 – U14 · 5 dage · 225 pladser</div></div><div class="fs-card-price">1.375 kr.</div></div>
+        <div class="fs-card"><div><div class="fs-card-name">Mini Fodboldskole</div><div class="fs-card-sub">U6 · 2 dage · 25 pladser</div></div><div class="fs-card-price">650 kr.</div></div>
+      </div>
+    </div>`;
+}
+
 function renderClubPanel() {
   clearInterval(_pageTimer);
   clearInterval(_slideTimer);
@@ -793,7 +830,8 @@ function renderClubPanel() {
   const list = document.getElementById('matches-list');
 
   // Hverken nyheder eller kommende kampe → som før
-  if (_news.length === 0 && _futureMatches.length === 0) {
+  const fsSlide = fsSlideHtml();
+  if (_news.length === 0 && _futureMatches.length === 0 && !fsSlide) {
     document.getElementById('matches-title').textContent = 'Dagens kampe';
     dots.innerHTML = ''; dots.classList.remove('visible');
     renderNoMatches();
@@ -815,7 +853,7 @@ function renderClubPanel() {
   }).join('');
 
   // Med nyheder: op til 3 kommende kampe. Uden nyheder: fyld panelet med kampe.
-  list.innerHTML = slides + upcomingHtml(_news.length ? 3 : 9);
+  list.innerHTML = slides + fsSlide + upcomingHtml((_news.length || fsSlide) ? 3 : 9);
 
   const els = list.querySelectorAll('.news-slide');
   dots.innerHTML = els.length > 1 ? Array.from(els).map(() => '<i></i>').join('') : '';

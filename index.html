@@ -227,6 +227,8 @@
   .sponsor-divider { width: 1px; height: 44px; background: rgba(255,255,255,0.2); flex-shrink: 0; }
   .sponsor-item { display: flex; align-items: center; justify-content: center; flex-shrink: 0; height: 70px; padding: 0 8px; }
   .sponsor-item img { max-height: 52px; max-width: 220px; object-fit: contain; background: #fff; border-radius: 6px; padding: 6px 12px; }
+  .sponsor-item.tall { height: 82px; }
+  .sponsor-item.tall img { max-height: 78px; padding: 3px 12px; }
   .sponsor-text-logo { background: #fff; border-radius: 6px; padding: 4px 22px 2px; font-family: 'Bebas Neue', sans-serif; font-size: 40px; line-height: 46px; letter-spacing: 3px; color: var(--red); white-space: nowrap; }
   .sponsor-name-text { font-family: 'Bebas Neue', sans-serif; font-size: 26px; color: rgba(255,255,255,0.7); letter-spacing: 2px; }
 
@@ -963,14 +965,14 @@ function loadSponsors() {
     { name: 'Rema 1000',       logo: 'https://587-lystrup-if.euwest01.umbraco.io/media/1502/skaermbillede-2025-04-28-kl-17-34-21.png' },
     { name: 'Netto',           logo: 'https://587-lystrup-if.euwest01.umbraco.io/media/1509/skaermbillede-2025-05-21-kl-17-59-19.png' },
     { name: 'Djurslands Bank', logo: 'https://587-lystrup-if.euwest01.umbraco.io/media/1514/djurslands-bank-logo.png' },
-    { name: 'Club 100',        logo: '' },   // intet logo endnu: vises som tekstmærke. Indsæt en billedadresse i logo for at bruge et logo
+    { name: 'Club 100',        logo: 'sponsor_club100.jpg', tall: true },   // højt logo: tall giver det mere højde i bjælken
     { name: 'Kold og Nygaard', logo: 'https://587-lystrup-if.euwest01.umbraco.io/media/1595/skaermbillede-2026-05-03-kl-09-00-59.png' },
   ];
 
   const bar = document.getElementById('sponsor-bar');
   sponsors.forEach((s, i) => {
     const item = document.createElement('div');
-    item.className = 'sponsor-item';
+    item.className = 'sponsor-item' + (s.tall ? ' tall' : '');
     item.innerHTML = !s.logo ? `<span class="sponsor-text-logo">${s.name}</span>` : `<img src="${s.logo}" alt="${s.name}" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<span class=\'sponsor-name-text\'>${s.name}</span>')">`;
     bar.appendChild(item);
     if (i < sponsors.length - 1) {
